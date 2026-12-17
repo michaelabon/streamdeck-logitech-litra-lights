@@ -1,6 +1,7 @@
 package logitech_hid
 
 import (
+	"encoding/binary"
 	"fmt"
 )
 
@@ -65,8 +66,7 @@ func ConvertTemperature(temperature uint16) ([]byte, error) {
 	b[2] = 0x04
 	b[3] = 0x9c
 
-	b[4] = byte(temperature >> 8) //nolint:mnd // Split temperature into two bytes
-	b[5] = byte(temperature)
+	binary.BigEndian.PutUint16(b[4:6], temperature)
 
 	return b, nil
 }
@@ -84,5 +84,5 @@ const (
 //		 100% brightness as the byte 250 or 0xfa,
 //		 (and everything in between)
 func calcBrightness(brightness uint8) byte {
-	return byte(int(float64(brightness-1.0)/(99.0)*(maxBrightnessByte-minBrightnessByte)) + minBrightnessByte)
+	return byte(int(float64(brightness-1.0)/99.0*(maxBrightnessByte-minBrightnessByte)) + minBrightnessByte) //nolint:gosec // ConvertBrightness validates 1-100, so this stays within 20-250
 }
