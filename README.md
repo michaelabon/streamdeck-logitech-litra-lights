@@ -1,6 +1,6 @@
 # Elgato Stream Deck – Logitech Litra Lights
 
-A plugin for the Elgato Stream Deck that allow for control over your Logitech Litra Glow lights.
+A plugin for the Elgato Stream Deck that allow for control over your Logitech Litra Glow and Litra Beam lights.
 
 ## How to use it
 

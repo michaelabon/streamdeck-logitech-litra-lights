@@ -5,20 +5,27 @@ import (
 )
 
 func TestConvertBrightness(t *testing.T) {
+	glow, _ := ModelForProductID(0xc900)
+	beam, _ := ModelForProductID(0xc901)
+
 	tests := []struct {
+		model    Model
 		input    uint8
 		expected []byte
 		errMsg   string
 	}{
-		{1, extendByteSlice([]byte{0x11, 0xff, 0x04, 0x4c, 0x00, 0x14}), ""},
-		{50, extendByteSlice([]byte{0x11, 0xff, 0x04, 0x4c, 0x00, 0x85}), ""},
-		{100, extendByteSlice([]byte{0x11, 0xff, 0x04, 0x4c, 0x00, 0xfa}), ""},
-		{0, nil, "percentage must be greater than 1, was 0"},
-		{101, nil, "percentage must be less than 100, was 101"},
+		{glow, 1, extendByteSlice([]byte{0x11, 0xff, 0x04, 0x4c, 0x00, 0x14}), ""},
+		{glow, 50, extendByteSlice([]byte{0x11, 0xff, 0x04, 0x4c, 0x00, 0x85}), ""},
+		{glow, 100, extendByteSlice([]byte{0x11, 0xff, 0x04, 0x4c, 0x00, 0xfa}), ""},
+		{beam, 1, extendByteSlice([]byte{0x11, 0xff, 0x04, 0x4c, 0x00, 0x1e}), ""},
+		{beam, 50, extendByteSlice([]byte{0x11, 0xff, 0x04, 0x4c, 0x00, 0xd5}), ""},
+		{beam, 100, extendByteSlice([]byte{0x11, 0xff, 0x04, 0x4c, 0x01, 0x90}), ""},
+		{glow, 0, nil, "percentage must be greater than 1, was 0"},
+		{glow, 101, nil, "percentage must be less than 100, was 101"},
 	}
 
 	for _, test := range tests {
-		result, err := ConvertBrightness(test.input)
+		result, err := ConvertBrightness(test.model, test.input)
 
 		if err != nil && err.Error() != test.errMsg {
 			t.Errorf(
@@ -104,20 +111,33 @@ func TestConvertTemperature(t *testing.T) {
 	}
 }
 
-func TestCalcBrightness(t *testing.T) {
+func TestCalcLumen(t *testing.T) {
+	glow, _ := ModelForProductID(0xc900)
+	beam, _ := ModelForProductID(0xc901)
+
 	tests := []struct {
+		model    Model
 		input    uint8
-		expected byte
+		expected uint16
 	}{
-		{1, 20},
-		{100, 250},
-		{50, 133},
+		{glow, 1, 20},
+		{glow, 50, 133},
+		{glow, 100, 250},
+		{beam, 1, 30},
+		{beam, 50, 213},
+		{beam, 100, 400},
 	}
 	for _, test := range tests {
-		result := calcBrightness(test.input)
+		result := calcLumen(test.model, test.input)
 		if result != test.expected {
-			t.Errorf("For input %d, expected %x, but got %x", test.input, test.expected, result)
+			t.Errorf("For %s at %d%%, expected %d, but got %d", test.model.Name, test.input, test.expected, result)
 		}
+	}
+}
+
+func TestModelForProductID(t *testing.T) {
+	if _, ok := ModelForProductID(0xc903); ok {
+		t.Error("Beam LX should not be supported: it uses a different command byte")
 	}
 }
 

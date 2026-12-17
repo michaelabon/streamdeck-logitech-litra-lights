@@ -36,7 +36,7 @@
 	"CategoryIcon": "icons/categoryIcon",
 	"CodePathMac": "build/streamdeck-logitech-litra-lights_arm64",
 	"CodePath": "build/streamdeck-logitech-litra-lights.exe",
-	"Description": "Control your Logitech Litra Glow lights directly from the Stream Deck.",
+	"Description": "Control your Logitech Litra Glow and Litra Beam lights directly from the Stream Deck.",
 	"Icon": "icons/pluginIcon",
 	"Name": "Logitech Litra",
 	"OS": [
