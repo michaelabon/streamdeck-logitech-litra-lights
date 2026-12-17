@@ -136,8 +136,33 @@ restart: start
 validate:
     cd "{{ PLUGIN }}" && npx streamdeck validate
 
+## Fail if a built binary needs a library that doesn't ship with the OS
+[macos]
+check-deps: _check-deps-windows
+    #!/usr/bin/env bash
+    set -euo pipefail
+    bad=$(otool -L "{{ PLUGIN }}/{{ TARGET }}_arm64" | tail -n +2 | awk '{print $1}' \
+      | grep -vE '^(/System/Library/|/usr/lib/)' || true)
+    if [ -n "$bad" ]; then
+      echo "macOS binary links non-system libraries:"; echo "$bad"; exit 1
+    fi
+    echo "macOS binary: system libraries only"
+
+[linux]
+check-deps: _check-deps-windows
+
+_check-deps-windows:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    bad=$(x86_64-w64-mingw32-objdump -p "{{ PLUGIN }}/{{ TARGET }}.exe" | awk '/DLL Name:/ {print $3}' \
+      | grep -viE '^(kernel32\.dll|api-ms-win-crt-.*\.dll)$' || true)
+    if [ -n "$bad" ]; then
+      echo "Windows binary imports non-system DLLs:"; echo "$bad"; exit 1
+    fi
+    echo "Windows binary: system DLLs only"
+
 ## Package the plugin for distribution to Elgato
-package: build
+package: build check-deps
     mkdir -p build
     npx streamdeck pack -o build/ {{ PLUGIN }}
 
