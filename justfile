@@ -133,7 +133,10 @@ restart: start
 ## PACKAGE
 
 
-validate:
+_node-deps:
+    npm ci --no-audit --no-fund
+
+validate: _node-deps
     cd "{{ PLUGIN }}" && npx streamdeck validate
 
 ## Fail if a built binary needs a library that doesn't ship with the OS
@@ -162,9 +165,11 @@ _check-deps-windows:
     echo "Windows binary: system DLLs only"
 
 ## Package the plugin for distribution to Elgato
-package: build check-deps
+package: build check-deps _node-deps
     mkdir -p build
-    npx streamdeck pack -o build/ {{ PLUGIN }}
+    npx streamdeck pack -f -o build/ {{ PLUGIN }}
+    # The packer strips manifest.json's final newline; restore it so packaging leaves the tree clean.
+    [ -z "$(tail -c1 {{ PLUGIN }}/manifest.json)" ] || echo >> {{ PLUGIN }}/manifest.json
 
 
 ## LOGS
