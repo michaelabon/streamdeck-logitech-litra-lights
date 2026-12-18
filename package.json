@@ -1,5 +1,5 @@
 {
   "devDependencies": {
-    "@elgato/cli": "^1.1.1"
+    "@elgato/cli": "^1.10.7"
   }
 }
