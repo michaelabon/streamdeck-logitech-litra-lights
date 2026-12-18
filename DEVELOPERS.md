@@ -46,11 +46,15 @@ Logitech uses `0xFF43` for their proprietary lighting control protocol.
 
 ### Supported Devices
 
-| Device        | Vendor ID | Product ID | Status    |
-| ------        | --------- | ---------- | ------    |
-| Litra Glow    | `0x046d`  | `0xc900`   | Supported |
-| Litra Beam    | `0x046d`  | `0xc901`   | Untested  |
-| Litra Beam LX | `0x046d`  | `0xc903`   | Untested  |
+| Device        | Vendor ID | Product ID | Brightness (lumen) | Status                               |
+| ------        | --------- | ---------- | ------------------ | ------                               |
+| Litra Glow    | `0x046d`  | `0xc900`   | 20-250             | Supported                            |
+| Litra Beam    | `0x046d`  | `0xc901`   | 30-400             | Alpha: needs testing on hardware     |
+| Litra Beam LX | `0x046d`  | `0xc903`   | 30-400             | Not supported: uses `06` in byte 3   |
+
+The Glow and the Beam speak the same protocol on the same `0xFF43` interface.
+They differ only in their brightness range.
+The Beam LX sends every command with `11 ff 06 ...` instead of `11 ff 04 ...`.
 
 ### HID Interfaces per Device
 
@@ -91,26 +95,24 @@ All commands are **20 bytes**, padded with zeros.
 | -------         | -----               | -----------                                |
 | Power On        | `11 ff 04 1c 01`    | Turn light on                              |
 | Power Off       | `11 ff 04 1c 00`    | Turn light off                             |
-| Set Brightness  | `11 ff 04 4c 00 XX` | XX = brightness (0x14-0xFA, i.e., 20-250)  |
+| Set Brightness  | `11 ff 04 4c HH LL` | HH:LL = brightness in lumen (big-endian)   |
 | Set Temperature | `11 ff 04 9c HH LL` | HH:LL = temperature in Kelvin (big-endian) |
 
 ### Brightness Conversion
 
-The device uses lumen values 20-250, not percentages:
+The device takes lumen values, not percentages,
+and each model has its own range (see [Supported Devices](#supported-devices)).
+The plugin maps 1-100% linearly onto that range:
 
 ```go
-// Percentage (1-100) to device units (20-250)
-func percentToDevice(percent uint8) byte {
-    return byte((float64(percent-1) / 99.0 * 230) + 20)
-}
-
-// Device units (20-250) to percentage (1-100)
-func deviceToPercent(device byte) int {
-    return int((float64(device)-20)/(250-20)*99) + 1
+// Percentage (1-100) to lumen, e.g. 20-250 for the Glow or 30-400 for the Beam
+func percentToLumen(percent uint8, minLumen, maxLumen uint16) uint16 {
+    return minLumen + uint16(float64(percent-1)/99.0*float64(maxLumen-minLumen))
 }
 ```
 
-I don't get it either.
+The Glow's maximum of 250 fits in one byte, so its high byte is always `00`.
+The Beam's 400 does not.
 
 ### Temperature Range
 

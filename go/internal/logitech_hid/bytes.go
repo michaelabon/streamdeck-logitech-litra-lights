@@ -29,8 +29,8 @@ const (
 
 // ConvertBrightness
 //
-// Expects 1-100
-func ConvertBrightness(percentage uint8) ([]byte, error) {
+// Expects 1-100, scaled onto the model's lumen range.
+func ConvertBrightness(model Model, percentage uint8) ([]byte, error) {
 	if percentage < minPercentage {
 		return nil, fmt.Errorf("percentage must be greater than 1, was %d", percentage)
 	}
@@ -39,7 +39,8 @@ func ConvertBrightness(percentage uint8) ([]byte, error) {
 	}
 
 	b := make([]byte, byteLength)
-	copy(b, []byte{0x11, 0xff, 0x04, 0x4c, 0x00, calcBrightness(percentage)})
+	copy(b, []byte{0x11, 0xff, 0x04, 0x4c})
+	binary.BigEndian.PutUint16(b[4:6], calcLumen(model, percentage))
 
 	return b, nil
 }
@@ -71,18 +72,8 @@ func ConvertTemperature(temperature uint16) ([]byte, error) {
 	return b, nil
 }
 
-const (
-	minBrightnessByte = 0x14
-	maxBrightnessByte = 0xfa
-)
+func calcLumen(model Model, percentage uint8) uint16 {
+	span := float64(model.MaxLumen - model.MinLumen)
 
-// Takes 1-100 and returns 20-250
-//
-// For some reason, the Logitech HID API expects to receive
-//
-//	    1% brightness as the byte  20 or 0x14, and
-//		 100% brightness as the byte 250 or 0xfa,
-//		 (and everything in between)
-func calcBrightness(brightness uint8) byte {
-	return byte(int(float64(brightness-1.0)/99.0*(maxBrightnessByte-minBrightnessByte)) + minBrightnessByte) //nolint:gosec // ConvertBrightness validates 1-100, so this stays within 20-250
+	return model.MinLumen + uint16(float64(percentage-1)/99.0*span)
 }

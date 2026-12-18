@@ -263,11 +263,6 @@ const (
 	// VID is the USB Vendor ID for Logitech.
 	VID = 0x046d
 
-	// PID is the USB Product ID for the Litra Glow.
-	// Other Litra products:
-	// Beam = 0xc901, Beam LX = 0xc903.
-	PID = 0xc900
-
 	// Litra exposes multiple HID interfaces.
 	// This one accepts brightness/temperature commands.
 	// See DEVELOPERS.md for details.
@@ -277,9 +272,7 @@ const (
 // writeToLights opens a connection to each light attached to the computer
 // and then invokes theFunc for each light.
 func writeToLights(theFunc hid.EnumFunc) error {
-	slog.Debug("writeToLights: starting",
-		"vid", fmt.Sprintf("0x%04x", VID),
-		"pid", fmt.Sprintf("0x%04x", PID))
+	slog.Debug("writeToLights: starting", "vid", fmt.Sprintf("0x%04x", VID))
 
 	if err := hid.Init(); err != nil {
 		slog.Error("writeToLights: hid.Init() failed", "error", err)
@@ -292,11 +285,16 @@ func writeToLights(theFunc hid.EnumFunc) error {
 		}
 	}()
 
-	err := hid.Enumerate(VID, PID, theFunc)
-	if err != nil {
-		slog.Error("writeToLights: hid.Enumerate() failed", "error", err)
+	// Enumerate per known product ID rather than every Logitech device:
+	// Logitech mice and keyboards can expose the same vendor usage page.
+	for _, model := range logitech.Models() {
+		if err := hid.Enumerate(VID, model.ProductID, theFunc); err != nil {
+			slog.Error("writeToLights: hid.Enumerate() failed",
+				"model", model.Name,
+				"error", err)
 
-		return err
+			return err
+		}
 	}
 
 	slog.Debug("writeToLights: completed successfully")
@@ -317,6 +315,7 @@ func sendBrightnessAndTemperature(settings Settings) hid.EnumFunc {
 
 		slog.Debug("found Litra control interface",
 			"serial", deviceInfo.SerialNbr,
+			"productID", fmt.Sprintf("0x%04x", deviceInfo.ProductID),
 			"path", deviceInfo.Path,
 			"usagePage", fmt.Sprintf("0x%04x", deviceInfo.UsagePage))
 
@@ -345,7 +344,11 @@ func sendBrightnessAndTemperature(settings Settings) hid.EnumFunc {
 		slog.Debug("sending brightness command",
 			"serial", deviceInfo.SerialNbr,
 			"brightness", settings.Brightness)
-		byteSequence, err = logitech.ConvertBrightness(settings.Brightness)
+		model, ok := logitech.ModelForProductID(deviceInfo.ProductID)
+		if !ok {
+			return fmt.Errorf("unsupported product ID 0x%04x", deviceInfo.ProductID)
+		}
+		byteSequence, err = logitech.ConvertBrightness(model, settings.Brightness)
 		if err != nil {
 			slog.Error("failed to convert brightness", "error", err)
 
@@ -392,6 +395,7 @@ func sendTurnOffLights() hid.EnumFunc {
 
 		slog.Debug("found Litra control interface",
 			"serial", deviceInfo.SerialNbr,
+			"productID", fmt.Sprintf("0x%04x", deviceInfo.ProductID),
 			"path", deviceInfo.Path,
 			"usagePage", fmt.Sprintf("0x%04x", deviceInfo.UsagePage))
 
