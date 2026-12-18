@@ -41,11 +41,10 @@ build:
     -o ../{{ PLUGIN }}/{{ TARGET }}.exe\
     .
 
-    # Create dummy macOS file
-    touch {{ PLUGIN }}/{{ TARGET }} # Stream Deck complains about a missing Mac binary while on Windows. (Why??)
+    # Stream Deck and its validator reject the plugin if the Mac binary named in the manifest is missing.
+    touch {{ PLUGIN }}/{{ TARGET }}_arm64
 
 clean:
-    rm -f {{ PLUGIN }}/{{ TARGET }}
     rm -f {{ PLUGIN }}/{{ TARGET }}_arm64
     rm -f {{ PLUGIN }}/{{ TARGET }}.exe
     rm -f {{ PLUGIN }}/logs/*
