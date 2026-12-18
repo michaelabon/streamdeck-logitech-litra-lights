@@ -1,0 +1,74 @@
+---
+name: "Retry jobs that never got a runner"
+
+on:
+  workflow_run:
+    workflows:
+      - "CI"
+      - "Release"
+    types:
+      - completed
+
+permissions:
+  actions: write
+  checks: read
+
+concurrency:
+  group: retry-${{ github.event.workflow_run.id }}
+  cancel-in-progress: false
+
+jobs:
+  retry:
+    if: >-
+      contains(fromJSON('["failure", "cancelled", "timed_out"]'),
+      github.event.workflow_run.conclusion)
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      RUN: ${{ github.event.workflow_run.id }}
+      MAX_ATTEMPTS: 4
+    steps:
+      -
+        # Re-runs started with this token may not fire workflow_run again,
+        # so one job re-runs and waits rather than relying on a new trigger.
+        run: |
+          set -euo pipefail
+          api="repos/$GH_REPO/actions/runs/$RUN"
+          while :; do
+            read -r status conclusion attempt < <(
+              gh api "$api" -q '"\(.status) \(.conclusion) \(.run_attempt)"'
+            )
+            if [ "$status" != "completed" ]; then
+              sleep 30
+              continue
+            fi
+            if [ "$conclusion" = "success" ]; then
+              echo "Run succeeded on attempt $attempt"
+              exit 0
+            fi
+            if [ "$attempt" -ge "$MAX_ATTEMPTS" ]; then
+              echo "::warning::Run $RUN still failing after $attempt attempts; giving up"
+              exit 0
+            fi
+
+            failed=$(gh api "$api/jobs?filter=latest" -q '.jobs[]
+              | select(.conclusion == "failure" or .conclusion == "cancelled" or .conclusion == "timed_out")
+              | "\(.id) \(.steps | length)"')
+            if [ -z "$failed" ]; then
+              echo "No failed jobs on attempt $attempt"
+              exit 0
+            fi
+            while read -r job steps; do
+              if [ "$steps" -ne 0 ] || ! gh api "repos/$GH_REPO/check-runs/$job/annotations" -q '.[].message' \
+                | grep -q 'not acquired by Runner'; then
+                echo "Job $job failed for another reason; leaving it alone"
+                exit 0
+              fi
+            done <<< "$failed"
+
+            echo "Attempt $attempt: every failed job never got a runner; re-running them"
+            gh run rerun "$RUN" --failed
+            sleep 30
+          done
