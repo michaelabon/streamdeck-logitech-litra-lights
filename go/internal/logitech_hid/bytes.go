@@ -67,8 +67,7 @@ func ConvertTemperature(temperature uint16) ([]byte, error) {
 	b[2] = 0x04
 	b[3] = 0x9c
 
-	b[4] = byte(temperature >> 8) //nolint:mnd // Split temperature into two bytes
-	b[5] = byte(temperature)
+	binary.BigEndian.PutUint16(b[4:6], temperature)
 
 	return b, nil
 }
