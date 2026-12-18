@@ -49,9 +49,20 @@ jobs:
           cache-dependency-path: "go/go.sum"
           go-version-file: "go/go.mod"
       -
+        uses: actions/setup-node@v7
+        with:
+          node-version: "lts/*"
+          cache: "npm"
+      -
         run: >-
           brew install
           just
           mingw-w64
       -
-        run: just build
+        run: just package
+      -
+        uses: actions/upload-artifact@v7
+        with:
+          name: streamDeckPlugin
+          path: build/*.streamDeckPlugin
+          if-no-files-found: error

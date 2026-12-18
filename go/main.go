@@ -24,7 +24,14 @@ func main() {
 		os.Exit(exitCode)
 	}()
 
+	const logsDirPerm = 0o750
 	fileName := "streamdeck-logitech-litra-lights.log"
+	if err := os.MkdirAll("logs", logsDirPerm); err != nil {
+		fmt.Fprintf(os.Stderr, "unable to create logs directory: %v\n", err)
+		exitCode = 83
+
+		return
+	}
 	f, err := os.CreateTemp("logs", fileName)
 	if err != nil {
 		// The logger isn't set up yet, so stderr is the only channel left.
